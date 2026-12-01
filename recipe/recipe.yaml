@@ -1,0 +1,66 @@
+schema_version: 1
+
+context:
+  version: "3.4.0"
+
+package:
+  name: voms-clients
+  version: ${{ version }}
+
+source:
+  url: https://github.com/italiangrid/voms-clients/archive/v${{ version }}.tar.gz
+  sha256: ade26c956d1581c8c6fc3182da3904e9ec1a06fced78ef2ecb52365c75916477
+
+build:
+  number: 0
+  noarch: generic
+
+requirements:
+  build:
+    - maven
+    - openjdk
+  run:
+    # the voms-proxy-* launchers are bash scripts
+    - __unix
+    - openjdk
+  run_constraints:
+    # voms and voms-clients install the same voms-proxy-* executables
+    - voms ==9999999
+
+tests:
+  - script:
+      # Create a plain RFC proxy from a certificate issued by a throwaway CA,
+      # then inspect and destroy it.
+      - mkdir certs
+      - openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=Test CA" -keyout ca.key -out certs/ca.pem -addext basicConstraints=critical,CA:TRUE -addext keyUsage=critical,keyCertSign,cRLSign
+      - openssl req -newkey rsa:2048 -nodes -subj "/CN=test-user" -keyout user.key -out user.csr
+      - openssl x509 -req -in user.csr -CA certs/ca.pem -CAkey ca.key -CAcreateserial -days 1 -out user.pem
+      - chmod 600 user.key
+      - openssl rehash certs
+      - voms-proxy-init --cert user.pem --key user.key --certdir certs --out proxy.pem
+      - voms-proxy-info --file proxy.pem --all
+      - test "$(voms-proxy-info --file proxy.pem --identity)" = /CN=test-user
+      - voms-proxy-destroy --file proxy.pem
+      - test ! -e proxy.pem
+    requirements:
+      run:
+        - openssl
+  - package_contents:
+      strict: true
+      files:
+        - bin/voms-proxy-destroy
+        - bin/voms-proxy-info
+        - bin/voms-proxy-init
+        - share/voms-clients/lib/*.jar
+
+about:
+  license: Apache-2.0
+  license_file: LICENSE
+  summary: Command-line clients for Virtual Organization Membership Service (VOMS)
+  homepage: http://italiangrid.github.io/voms/
+  repository: https://github.com/italiangrid/voms-clients
+  documentation: https://italiangrid.github.io/voms/documentation.html
+
+extra:
+  recipe-maintainers:
+    - chrisburr

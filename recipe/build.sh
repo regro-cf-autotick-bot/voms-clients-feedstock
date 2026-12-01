@@ -6,7 +6,6 @@ mvn -Dmaven.javadoc.skip=true \
     package
 
 tar xvf target/voms-clients.tar.gz
+mkdir -p "${PREFIX}/bin" "${PREFIX}/share/voms-clients/lib"
 cp voms-clients/bin/* "${PREFIX}/bin"
-
-mkdir -p "${PREFIX}/share/voms-clients/lib"
 mv voms-clients/share/java/voms-clients/* "${PREFIX}/share/voms-clients/lib"
